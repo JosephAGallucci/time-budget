@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { logOut, deleteAccount } from '../firebase/auth';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { getDefaultView, updateDefaultView } from '../firebase/firestore';
+import type { DefaultView } from '../firebase/firestore';
 
 function ProfilePage() {
   const { user } = useAuth();
@@ -10,6 +12,30 @@ function ProfilePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [defaultView, setDefaultView] = useState<DefaultView>('pie');
+
+  useEffect(() => {
+    if (!user) return;
+
+    getDefaultView(user.uid)
+      .then(setDefaultView)
+      .catch((err) => setError(err.message || 'Failed to load view preference'));
+  }, [user]);
+
+  const handleDefaultViewChange = async (view: DefaultView) => {
+    if (!user) return;
+
+    try {
+      setLoading(true);
+      setError(null);
+      await updateDefaultView(user.uid, view);
+      setDefaultView(view);
+    } catch (err: any) {
+      setError(err.message || 'Failed to update view preference');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleLogout = async () => {
     try {
@@ -107,6 +133,35 @@ function ProfilePage() {
         <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
           Account Actions
         </h2>
+
+        {/* View Preferences */}
+        <div className="flex items-center justify-between py-3 border-b border-gray-200 dark:border-gray-700">
+          <h3 className="text-sm font-medium text-gray-900 dark:text-white">Default View Preferences</h3>
+
+          <button
+            onClick={() => handleDefaultViewChange('pie')}
+            disabled={loading}
+            className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+              defaultView === 'pie'
+                ? 'text-white bg-blue-600'
+                : 'text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'
+            }`}
+          >
+            Pie Chart
+          </button>
+
+          <button
+            onClick={() => handleDefaultViewChange('bar')}
+            disabled={loading}
+            className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+              defaultView === 'bar'
+                ? 'text-white bg-blue-600'
+                : 'text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'
+            }`}
+          >
+            Bar Chart
+          </button>
+        </div>
 
         {/* Logout */}
         <div className="flex items-center justify-between py-3 border-b border-gray-200 dark:border-gray-700">

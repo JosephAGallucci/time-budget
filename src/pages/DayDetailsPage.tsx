@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import {
   getActivities,
   getCategories,
+  getDefaultView,
   createActivity,
   updateActivity,
   deleteActivity,
@@ -11,12 +12,14 @@ import {
 } from '../firebase/firestore';
 import { aggregateActivities } from '../utils/aggregation';
 import { PieChartDay } from '../components/PieChartDay';
+import { BarChartDay } from '../components/BarChartDay';
 import { ActivitiesList } from '../components/ActivitiesList';
 import { AddEntryWizard, type WizardState } from '../components/AddEntryWizard/AddEntryWizard';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import type { Activity } from '../types/activity';
 import type { Category } from '../types/category';
 import { Skeleton } from '../components/Skeleton';
+import { Timeline } from '../components/Timeline';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -29,6 +32,7 @@ function DayDetailsPage() {
 
   const [activities, setActivities] = useState<(Activity & { id: string })[]>([]);
   const [categories, setCategories] = useState<(Category & { id: string })[]>([]);
+  const [defaultView, setDefaultView] = useState<'pie' | 'bar'>('pie');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showWizard, setShowWizard] = useState(false);
@@ -47,12 +51,14 @@ function DayDetailsPage() {
       setLoading(true);
       setError(null);
 
-      const [allActivities, allCategories] = await Promise.all([
+      const [allActivities, allCategories, userDefaultView] = await Promise.all([
         getActivities(user.uid),
         getCategories(user.uid),
+        getDefaultView(user.uid),
       ]);
 
       setCategories(allCategories);
+      setDefaultView(userDefaultView);
 
       setActivities(
         allActivities.filter((activity) =>
@@ -75,6 +81,7 @@ function DayDetailsPage() {
     const all = aggregateActivities(activities, categoriesMap);
     return all.find((d) => d.dayOfWeek === day);
   }, [activities, categoriesMap, day]);
+  const DayChart = defaultView === 'bar' ? BarChartDay : PieChartDay;
 
   const handleWizardComplete = async (wizardState: WizardState) => {
     if (!user) return;
@@ -232,10 +239,10 @@ function DayDetailsPage() {
 
       {/* Two column layout */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left: Pie */}
+        {/* Left: Daily breakdown */}
         <div className="rounded-xl shadow-sm">
           {dayBreakdown && (
-            <PieChartDay
+            <DayChart
               dayBreakdown={dayBreakdown}
               dayName={DAY_NAMES[day]}
               showHeader={false}
@@ -259,6 +266,16 @@ function DayDetailsPage() {
               await loadData();
             }}
           />
+        </div>
+
+        <div className="rounded-xl shadow-sm">
+          {dayBreakdown && (
+          <Timeline dayName={
+            DAY_NAMES[day]
+          } 
+          entries={activities}
+          categories={categoriesMap}/>
+          )}
         </div>
       </div>
 
